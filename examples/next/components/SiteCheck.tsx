@@ -75,19 +75,20 @@ export default function SiteCheck() {
 
   useEffect(() => {
     if (!busy) return;
-    setStep(0);
     const t = setInterval(() => setStep((n) => Math.min(n + 1, STEPS.length - 1)), 1400);
     return () => clearInterval(t);
   }, [busy]);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("url");
-    if (q) setUrl(q);
+    // Prefill from ?url= (shared report links). Deferred so it runs after hydration.
+    if (q) queueMicrotask(() => setUrl(q));
   }, []);
 
   async function run(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
+    setStep(0);
     setBusy(true);
     setError("");
     setReport(null);
