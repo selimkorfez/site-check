@@ -1,0 +1,59 @@
+{
+  "name": "@korfez/site-check",
+  "version": "1.0.0",
+  "description": "A plain-English health check for small business websites: speed, phones, Google, security, contact, UK legal basics and accessibility.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "test": "node --import tsx --test test/*.test.ts",
+    "prepublishOnly": "npm run build && npm test",
+    "prepare": "tsc"
+  },
+  "keywords": [
+    "website",
+    "audit",
+    "seo",
+    "accessibility",
+    "gdpr",
+    "uk",
+    "small-business",
+    "lighthouse",
+    "cli"
+  ],
+  "author": "Selim Korfez <korfezstudio@gmail.com> (https://www.korfezstudio.dev)",
+  "license": "MIT",
+  "dependencies": {
+    "ipaddr.js": "^2.5.0",
+    "node-html-parser": "^9.0.21",
+    "undici": "^8.14.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  },
+  "type": "module",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "site-check": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "homepage": "https://www.korfezstudio.dev/check",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/selimkorfez/site-check.git"
+  }
+}
