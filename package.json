@@ -1,6 +1,6 @@
 {
   "name": "@korfez/site-check",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A plain-English health check for small business websites: speed, phones, Google, security, contact, UK legal basics and accessibility.",
   "main": "dist/index.js",
   "scripts": {

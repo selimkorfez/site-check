@@ -5,7 +5,7 @@ import type { Category, CategoryId, CheckOptions, Finding, PageSpeed, Report } f
 export * from "./types.js";
 export { CheckError, normaliseUrl, isPublicAddress, blocksEverything, jsonLdTypes, CATEGORY_INFO, USER_AGENT };
 
-export const VERSION = "1.0.0";
+export const VERSION = "1.0.1";
 const TOOL = { name: "Korfez Site Check", version: VERSION, url: "https://www.korfezstudio.dev/check" };
 
 const VALUE = { pass: 1, warn: 0.5, fail: 0, info: 0 } as const;
@@ -50,7 +50,7 @@ export async function checkSite(input: string, opts: CheckOptions = {}): Promise
   const requested = normaliseUrl(input);
   const fo = { allowPrivate: opts.allowPrivate, timeoutMs: opts.timeoutMs ?? 15000, fetchImpl: opts.fetchImpl };
 
-  let page;
+  let page: Awaited<ReturnType<typeof safeFetch>>;
   try {
     page = await safeFetch(requested, fo);
   } catch (e) {
@@ -61,6 +61,14 @@ export async function checkSite(input: string, opts: CheckOptions = {}): Promise
       page = await safeFetch(alt, fo);
     } else throw e;
   }
+
+  // A busy or protected site may answer 429/503. Try once more after a short pause.
+  if (page.status === 429 || page.status === 503) {
+    await new Promise((r) => setTimeout(r, opts.retryDelayMs ?? 2000));
+    page = await safeFetch(page.url, fo);
+  }
+  // Never score an error page: everything on it would be wrong.
+  if (page.status >= 400) throw errorFor(page.status, page.headers, page.html);
 
   const origin = page.url.origin;
   const side = { ...fo, timeoutMs: 6000, anyType: true, maxBytes: 512 * 1024 };
@@ -111,6 +119,26 @@ export async function checkSite(input: string, opts: CheckOptions = {}): Promise
     pageSpeed: psi ?? undefined,
     timings: { responseMs: page.responseMs, htmlKb: Math.round(page.bytes / 1024) },
   };
+}
+
+/** Explain why we couldn't read the page instead of scoring an error page. */
+export function errorFor(status: number, headers: Headers, html: string): CheckError {
+  const h = (n: string) => (headers.get(n) || "").toLowerCase();
+  const challenged =
+    !!h("x-vercel-mitigated") || !!h("cf-mitigated") ||
+    /just a moment|attention required|checking your browser|cf-chl|captcha|vercel security checkpoint|ddos protection/i.test(html.slice(0, 20000));
+  if (challenged || status === 429 || status === 403 || status === 401) {
+    return new CheckError(
+      `This website blocked our check (error ${status}), so we can't see the real page. ` +
+      "It probably has bot protection or a firewall switched on. Real visitors and Google are normally let through, " +
+      "but it's worth checking your hosting's firewall settings if you didn't expect this.",
+      "blocked",
+    );
+  }
+  if (status === 404 || status === 410) {
+    return new CheckError(`That page doesn't exist (error ${status}). Check the address is right and the page is published.`, "http");
+  }
+  return new CheckError(`The website returned an error (${status}), so there's nothing to check right now. Try again in a few minutes.`, "http");
 }
 
 /** Google PageSpeed Insights (real Lighthouse run on Google's servers). */

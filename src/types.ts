@@ -70,6 +70,8 @@ export interface CheckOptions {
   timeoutMs?: number;
   /** Override "now" (tests) */
   now?: Date;
+  /** Pause before retrying a 429/503, ms (default 2000) */
+  retryDelayMs?: number;
   /** Custom fetch (tests) */
   fetchImpl?: typeof fetch;
 }

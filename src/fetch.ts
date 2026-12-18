@@ -18,6 +18,7 @@ export class CheckError extends Error {
       | "timeout"
       | "too_big"
       | "http"
+      | "blocked"
       | "not_html"
       | "network",
   ) {

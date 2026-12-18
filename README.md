@@ -86,6 +86,8 @@ Each check has a weight from 1 to 3. A pass scores full marks, a warning half, a
 
 It checks **one page** using its HTML, without running JavaScript. Sites that build everything in the browser (some Wix and single-page apps) may show missing titles or links that a real browser would see. It's a quick health check, not a full audit, and it isn't legal advice.
 
+If a site answers with an error or a bot-protection challenge (401, 403, 429, 404, 5xx), the check stops and says so, rather than scoring the error page. A 429 or 503 gets one retry after 2 seconds.
+
 ## Development
 
 ```bash

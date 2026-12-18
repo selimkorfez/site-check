@@ -40,6 +40,7 @@ const BAD = `<html><head>
 
 let server: http.Server;
 let base = "";
+let flaky = 0;
 
 before(async () => {
   server = http.createServer((req, res) => {
@@ -50,6 +51,9 @@ before(async () => {
     if (u === "/hop2") { res.writeHead(302, { location: "/good/" }); return res.end(); }
     if (u === "/loop") { res.writeHead(302, { location: "/loop" }); return res.end(); }
     if (u === "/robots.txt") { res.writeHead(200, { "content-type": "text/plain" }); return res.end("User-agent: *\nAllow: /\nSitemap: /sitemap.xml\n"); }
+    if (u === "/blocked") { res.writeHead(429, { "content-type": "text/html" }); return res.end("<h1>Too many requests</h1>"); }
+    if (u === "/challenge") { res.writeHead(403, { "content-type": "text/html", "x-vercel-mitigated": "challenge" }); return res.end("<title>Vercel Security Checkpoint</title>"); }
+    if (u === "/flaky") { flaky++; if (flaky === 1) { res.writeHead(429, { "content-type": "text/html" }); return res.end("slow down"); } res.writeHead(200, { "content-type": "text/html" }); return res.end(GOOD); }
     if (u === "/pdf") { res.writeHead(200, { "content-type": "application/pdf" }); return res.end("%PDF"); }
     res.writeHead(404, { "content-type": "text/html" }); res.end("<h1>Not found</h1>");
   });
@@ -133,4 +137,19 @@ test("robots.txt parsing", () => {
   assert.equal(blocksEverything("User-agent: *\nDisallow: /admin\n"), false);
   assert.equal(blocksEverything("User-agent: BadBot\nDisallow: /\n\nUser-agent: *\nDisallow:"), false);
   assert.equal(blocksEverything("User-agent: Googlebot\nDisallow: /"), true);
+});
+
+test("never scores an error or blocked page", async () => {
+  await assert.rejects(checkSite(`${base}/blocked`, { allowPrivate: true, retryDelayMs: 10 }),
+    (e: any) => e.code === "blocked" && /blocked our check \(error 429\)/.test(e.message));
+  await assert.rejects(checkSite(`${base}/challenge`, { allowPrivate: true, retryDelayMs: 10 }),
+    (e: any) => e.code === "blocked");
+  await assert.rejects(checkSite(`${base}/nope`, { allowPrivate: true }),
+    (e: any) => e.code === "http" && /doesn't exist \(error 404\)/.test(e.message));
+});
+
+test("retries once after a 429", async () => {
+  const r = await checkSite(`${base}/flaky`, { allowPrivate: true, retryDelayMs: 10, now });
+  assert.equal(flaky, 2);
+  assert.equal(r.findings.find((f) => f.id === "google.h1")?.status, "pass");
 });
